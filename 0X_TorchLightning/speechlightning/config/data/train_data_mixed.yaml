@@ -1,0 +1,235 @@
+_target_: speechlightning.dataloader.ModularDatamodule
+train_datasets:
+  _target_: speechlightning.dataloader.ShuffledDatasetMeta
+  component_datasets:
+    clean2:
+      _target_: speechlightning.dataloader.TorchDataset
+      folder_path: ${model.framework_config.audio_dir2}/train/nearend_speech
+      metatags: [ 'speaker', 'utterance' ]
+    echo2:
+      _target_: speechlightning.dataloader.PairedTorchDataset
+      folder_paths:
+        reference2: ${model.framework_config.audio_dir2}/train/farend_speech
+        echo2: ${model.framework_config.audio_dir2}/train/echo
+      metatags:
+        reference2: ['fe_speaker', 'fe_utterance']
+        echo2: ['fe_speaker', 'fe_utterance']
+      reference_path: reference2
+    noise2:
+      _target_: speechlightning.dataloader.TorchDataset
+      folder_path: ${model.framework_config.audio_dir2}/train/nearend_noise
+      metatags: [ 'noise_type' ]
+    clean:
+      _target_: speechlightning.dataloader.ModularDataset
+      split: 'train'
+      datasets:
+        _target_: speechlightning.dataloader.ShuffledDatasetMeta
+        component_datasets:
+          clean:
+            _target_: speechlightning.dataloader.TorchDataset
+            folder_path: ${model.framework_config.audio_dir}/train/nearend_speech
+            metatags: [ 'speaker', 'utterance' ]
+          reference:
+            _target_: speechlightning.dataloader.TorchDataset
+            folder_path: ${model.framework_config.audio_dir}/train/farend_speech
+            metatags: [ 'fe_speaker', 'fe_utterance']
+          echoDC:
+            _target_: speechlightning.dataloader.TorchDataset
+            folder_path: ${model.framework_config.audio_dir}/train/echo_dC
+            metatags: ['fe_speaker', 'fe_utterance']
+          echo:
+            _target_: speechlightning.dataloader.TorchDataset
+            folder_path: ${model.framework_config.audio_dir}/train/echo
+            metatags: ['fe_speaker', 'fe_utterance']
+          noise:
+            _target_: speechlightning.dataloader.TorchDataset
+            folder_path: ${model.framework_config.audio_dir}/train/nearend_noise
+            metatags: [ 'noise_type' ]
+      transforms:
+      processing_graph:
+        train:
+val_datasets:
+  _target_: speechlightning.dataloader.ModularDataset
+  cache: True
+  split: val
+  datasets:
+    _target_: speechlightning.dataloader.ShuffledDatasetMeta
+    component_datasets:
+      clean:
+        _target_: speechlightning.dataloader.TorchDataset
+        folder_path: ${model.framework_config.audio_dir}/eval/nearend_speech
+        metatags: ['speaker','utterance' ]
+      echoDC:
+        _target_: speechlightning.dataloader.TorchDataset
+        folder_path: ${model.framework_config.audio_dir}/eval/echo_dC
+        metatags: ['fe_speaker', 'fe_utterance' ]
+      echo:
+        _target_: speechlightning.dataloader.TorchDataset
+        folder_path: ${model.framework_config.audio_dir}/eval/echo
+        metatags: ['fe_speaker', 'fe_utterance' ]
+      noise:
+        _target_: speechlightning.dataloader.TorchDataset
+        folder_path: ${model.framework_config.audio_dir}/eval/nearend_noise
+        metatags: [ 'noise_type' ]
+      reference:
+        _target_: speechlightning.dataloader.TorchDataset
+        folder_path: ${model.framework_config.audio_dir}/eval/farend_speech
+        metatags: ['fe_speaker',  'fe_utterance' ]
+      clean2:
+        _target_: speechlightning.dataloader.TorchDataset
+        folder_path: ${model.framework_config.audio_dir2}/eval/nearend_speech
+        metatags: [ 'speaker', 'utterance' ]
+      echo2:
+        _target_: speechlightning.dataloader.TorchDataset
+        folder_path: ${model.framework_config.audio_dir2}/eval/echo
+        metatags: [ 'echo_speaker', 'echo_utterance' ]
+      noise2:
+        _target_: speechlightning.dataloader.TorchDataset
+        folder_path: ${model.framework_config.audio_dir2}/eval/nearend_noise
+        metatags: [ 'noise_type' ]
+      reference2:
+        _target_: speechlightning.dataloader.TorchDataset
+        folder_path: ${model.framework_config.audio_dir2}/eval/farend_speech
+        metatags: [ 'fe_speaker', 'fe_utterance' ]
+  transforms: ${data.transforms}
+  processing_graph:
+    val: #${data.processing_graph.train}
+      Choice:
+        input_keys: [ ['echo', 'echoDC'] ]
+        output_keys: [ ['echo'] ]
+      AudioLvl:
+        input_keys: [ ['clean2','echo2','noise2'] ]
+        output_keys: [ ['clean2','echo2','noise2'] ]
+      Mixing:
+        input_keys: [ ['clean','echo','noise'], ['clean','noise'], ['clean','echo'], ['clean2','echo2','noise2'], ['clean2','noise2'], ['clean2','echo2']  ]
+        output_keys: [ ['microphone'], ['noisy'], ['echoy'], ['microphone2'], ['noisy2'], ['echoy2']  ]
+      STFT:
+        input_keys: [['microphone','noisy','echoy','clean','reference'], ['microphone2','noisy2','echoy2','clean2','reference2'] ]
+        output_keys: [['microphone_stft','noisy_stft','echoy_stft','clean_stft','reference_stft'], ['microphone2_stft','noisy2_stft','echoy2_stft','clean2_stft','reference2_stft'] ]
+      # NLMS_AEC:
+      #   input_keys: [ ['microphone_stft', 'reference_stft'], ['microphone2_stft', 'reference2_stft'] ]
+      #   output_keys: [ ['aec_out', 'aec_aux'], ['aec2_out', 'aec2_aux'] ]
+test_datasets:
+  _target_: speechlightning.dataloader.ShuffledDatasetMeta
+  component_datasets:
+    microphone:
+      _target_: speechlightning.dataloader.TorchDataset
+      folder_path: ${model.framework_config.audio_dir}/nearend_mic
+      metatags: [ 'speaker', 'utterance' ]
+    # clean:
+    #   _target_: speechlightning.dataloader.TorchDataset
+    #   folder_path: ${model.framework_config.audio_dir}/test/nearend_speech
+    #   metatags: [ 'speaker', 'utterance' ]
+    # echo:
+    #   _target_: speechlightning.dataloader.TorchDataset
+    #   folder_path: ${model.framework_config.audio_dir}/test/echo_dC
+    #   metatags: [ 'echo_speaker', 'echo_utterance' ]
+    # noise:
+    #   _target_: speechlightning.dataloader.TorchDataset
+    #   folder_path: ${model.framework_config.audio_dir}/test/nearend_noise
+    #   metatags: [ 'noise_type']
+    reference:
+      _target_: speechlightning.dataloader.TorchDataset
+      folder_path: ${model.framework_config.audio_dir}/farend_speech
+      metatags: [ 'fe_speaker', 'fe_utterance' ]
+    # meta:
+    #   _target_: speechlightning.dataloader.TorchDataset
+    #   folder_path: ${model.framework_config.audio_dir}/test/meta
+    #   file_extension: .mat
+    #   data_type: meta
+    #   metatags: ['local_SER', 'local_SNR', 'FE_IR', 'section_lengths']
+transforms:
+  CutTransform: 
+    _target_: speechlightning.dataloader.CutCompTransform
+    segment_length: 32000
+  # Merge:
+  #   _target_: speechlightning.dataloader.Module2Transform
+  #   module:
+  #     _target_: speechlightning.models.eval_module.EvalModule
+  #     task: "lambda a,b : torch.concat( (a,b), dim=0 )"
+  AudioLvl:
+    _target_: speechlightning.dataloader.GainTransform
+    gain_range: [[-3,3], [-10,10], [0,30]]
+    max_lvl: -5
+  ComponentDropout:
+    _target_: speechlightning.dataloader.CompDropTransform
+    drop_chance: [0.0, 0.1]
+  Mixing:
+    _target_: speechlightning.dataloader.MixCompTransform
+    clipping: [-1,1]
+  STFT:
+    _target_: speechlightning.dataloader.STFTTransform
+    cfg: ${model.framework_config}
+    window: 'sqrt_hann'
+  # NLMS_AEC:
+  #   _target_: speechlightning.dataloader.SubbandNLMSTransform
+  #   return_aux: True
+  # Output:
+  #   _target_: speechlightning.dataloader.Output
+  #   write_location: ${model.framework_config.audio_dir}/test/output
+  #   sampling_rate: 16000
+  #   file_descriptors: []
+  #   path_descriptors: ['speaker']
+  DDC:
+    _target_: speechlightning.dataloader.DelayCompensationTransform
+  Choice:
+    _target_: speechlightning.dataloader.Module2Transform
+    module:
+      _target_: speechlightning.models.eval_module.EvalModule
+      task: "lambda a,b: random.choice([a,b])"
+processing_graph:
+  train:
+    Choice:
+      input_keys: [ ['echo', 'echoDC'] ]
+      output_keys: [ ['echo'] ]
+    CutTransform:         
+      input_keys: [ ['clean'], ['noise'], ['echo', 'reference'], ['clean2'], ['noise2'], ['echo2', 'reference2'] ]
+      output_keys: [ ['clean'], ['noise'], ['echo', 'reference'], ['clean2'], ['noise2'], ['echo2', 'reference2'] ]
+    AudioLvl:
+      input_keys: [ ['clean2','echo2','noise2'] ]
+      output_keys: [ ['clean2','echo2','noise2'] ]
+    ComponentDropout:
+      input_keys: [ ['echo2','noise2'] ]
+      output_keys: [ ['echo2','noise2'] ]
+    # AudioLvl:
+    #   input_keys: [ ['clean','echo','noise'] ]
+    #   output_keys: [ ['clean','echo','noise'] ]
+    # ComponentDropout:
+    #   input_keys: [ ['echo','noise'] ]
+    #   output_keys: [ ['echo','noise'] ]
+    Mixing:
+      input_keys: [ ['clean','echo','noise'], ['clean','noise'], ['clean','echo'], ['clean2','echo2','noise2'], ['clean2','noise2'], ['clean2','echo2']  ]
+      output_keys: [ ['microphone'], ['noisy'], ['echoy'], ['microphone2'], ['noisy2'], ['echoy2']  ]
+    STFT:
+      input_keys: [ ['microphone','noisy','echoy','clean','reference'], ['microphone2','noisy2','echoy2','clean2','reference2'] ]
+      output_keys: [ ['microphone_stft','noisy_stft','echoy_stft','clean_stft','reference_stft'], ['microphone2_stft','noisy2_stft','echoy2_stft','clean2_stft','reference2_stft'] ]
+    # NLMS_AEC:
+    #   input_keys: [ ['microphone_stft', 'reference_stft'], ['microphone2_stft', 'reference2_stft'] ]
+    #   output_keys: [ ['aec_out', 'aec_aux'], ['aec2_out', 'aec2_aux'] ]
+    # Output:
+    #   input_keys: ['microphone']
+    #   output_keys: ['microphone']
+  val:
+  test:
+    DDC:
+      input_keys: [['microphone','reference'] ]
+      output_keys: [['microphone','reference_aligned'] ]
+    STFT:
+      input_keys: [['microphone','reference_aligned'] ]
+      output_keys: [['microphone_stft','reference_stft'] ]
+    # NLMS_AEC:
+    #   input_keys: [ ['microphone_stft', 'reference_stft'] ]
+    #   output_keys: [ ['aec_out', 'aec_aux'] ]
+    # Mixing:
+    #   input_keys: [ ['clean','echo','noise'], ['clean','noise']  ]
+    #   output_keys: [ ['microphone'], ['noisy'] ]
+    # STFT:
+    #   input_keys: [['microphone','noisy','clean','reference'] ]
+    #   output_keys: [['microphone_stft','noisy_stft','clean_stft','reference_stft'] ]
+    # NLMS_AEC:
+    #   input_keys: [ ['microphone_stft', 'reference_stft'] ]
+    #   output_keys: [ ['aec_out', 'aec_aux'] ]
+batch_size: [8,1]
+mode: ${trainer_mode}
+seed: 1234
+num_workers: 2

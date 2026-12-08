@@ -1,0 +1,12 @@
+# @package _global_
+# DeepVQE-S (4 blocks), end-to-end AEC without linear AEC stage.
+#   python speechlightning/hydra_runner.py +experiment=E2E_DeepVQEs
+defaults:
+  - override /data: train_data_mixed
+  - override /model: train_E2E_DeepVQEs
+
+run_name: E2E_DeepVQEs
+
+trainer:
+  max_epochs: 400
+  limit_val_batches: 200

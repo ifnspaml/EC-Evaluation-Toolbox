@@ -1,0 +1,27 @@
+# @package _global_
+# Student CGGN distilled with the frequency-adaptive KD loss. Requires PF_CGGN_Teacher_GT.
+#   python speechlightning/hydra_runner.py +experiment=PF_CGGN_KDa
+defaults:
+  - override /data: train_data_mixed_aec
+  - override /model: train_PF_CGGN_KDa
+
+run_name: PF_CGGN_KDa
+
+trainer:
+  max_epochs: 100
+  limit_val_batches: 200
+  gradient_clip_val: 0.5
+
+model:
+  net_modules:
+    CGGN16_PF:
+      batch_norm: True
+      output_type: 'ccm'
+      affine: False
+    CGGN16_Teacher:
+      batch_norm: True
+      featuremap_F: 24
+      N_split: 6
+      output_type: 'ccm'
+      affine: False
+      pretrained_weights: ${paths.output_dir}/PF_CGGN_Teacher_GT/checkpoints/modular/CGGN16_PF.ckpt

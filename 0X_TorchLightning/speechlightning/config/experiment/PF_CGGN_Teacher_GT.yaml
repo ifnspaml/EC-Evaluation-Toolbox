@@ -1,0 +1,21 @@
+# @package _global_
+# CGGN post-filter after the linear AEC, teacher size (F=24, 6 GRU splits), trained on ground truth.
+#   python speechlightning/hydra_runner.py +experiment=PF_CGGN_Teacher_GT
+defaults:
+  - override /data: train_data_mixed_aec
+  - override /model: train_PF_CGGN
+
+run_name: PF_CGGN_Teacher_GT
+
+trainer:
+  max_epochs: 600
+  limit_val_batches: 200
+
+model:
+  net_modules:
+    CGGN16_PF:
+      batch_norm: True
+      featuremap_F: 24
+      N_split: 6
+      output_type: 'ccm'
+      affine: False

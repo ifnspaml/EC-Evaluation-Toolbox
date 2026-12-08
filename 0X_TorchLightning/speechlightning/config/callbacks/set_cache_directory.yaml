@@ -1,0 +1,4 @@
+# Moves the cache of all cacheable datasets to another directory at setup (e.g. node-local storage).
+change_directory:
+  _target_: speechlightning.dataloader.ChangeCacheDirectory
+  directory_path: ${paths.cache_dir}

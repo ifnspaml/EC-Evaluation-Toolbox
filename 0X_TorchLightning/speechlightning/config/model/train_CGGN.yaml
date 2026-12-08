@@ -1,0 +1,159 @@
+_target_: speechlightning.lit_framework.LitModel
+net_modules:
+  CGGN_Enc:
+    _target_: speechlightning.models.AEC_models.CGGNEncoder
+    cfg: ${model.framework_config}
+  CGGN_BN:
+    _target_: speechlightning.models.AEC_models.CGGNBottleneck
+    cfg: ${model.framework_config}
+  CGGN_Dec:
+    _target_: speechlightning.models.AEC_models.CGGNDecoder
+    cfg: ${model.framework_config}
+  InverseSTFT:
+    _target_: speechlightning.dataloader.Transform2Module
+    transform:
+      _target_: speechlightning.dataloader.InverseSTFTTransform
+      cfg: ${model.framework_config}
+      window: 'sqrt_hann'
+  BBSep:
+    _target_: speechlightning.metrics.BB_Separation
+    audio_params:
+      sampling_rate: ${model.framework_config.sampling_rate}
+      n_fft: 512
+      hop_size: 64
+      win_size: 512
+      K_mask: 257
+  EvalCut:
+    _target_: speechlightning.dataloader.Transform2Module
+    transform:
+      _target_: speechlightning.dataloader.SeqReductionTransform
+      key: section_lengths
+processing_graph:
+  train:
+    CGGN_Enc:
+      input_keys: [ ['microphone_stft', 'reference_stft'] ]
+      output_keys: [ ['enc_out', 'skips'] ]
+    CGGN_BN:
+      input_keys: [ ['enc_out'] ]
+      output_keys: [ 'bn_out' ]
+    CGGN_Dec:
+      input_keys: [ ['microphone_stft', 'bn_out', 'skips'] ]
+      output_keys: [ 'main_out' ]
+    InverseSTFT:
+      input_keys: [ ['main_out', 'microphone'] ]
+      output_keys: [ 'test_out_time' ]
+  val: ${model.processing_graph.train}
+  test:
+    CGGN_Enc:
+      input_keys: [ ['microphone_stft', 'reference_stft'] ]
+      output_keys: [ ['enc_out', 'skips'] ]
+    CGGN_BN:
+      input_keys: [ ['enc_out'] ]
+      output_keys: [ 'bn_out' ]
+    CGGN_Dec:
+      input_keys: [ ['microphone_stft', 'bn_out', 'skips'] ]
+      output_keys: [ 'main_out' ]
+    InverseSTFT:
+      input_keys: [ ['main_out', 'microphone'] ]
+      output_keys: [ 'test_out_time' ]
+    EvalCut:
+      input_keys: [ 'test_out_time', 'clean', 'echo', 'reference', 'microphone' ]
+      output_keys: [ 'test_out_time_eval', 'clean_eval', 'echo_eval', 'reference_eval', 'microphone_eval' ]
+losses:
+  tMSE:
+    _target_: speechlightning.losses.LossWrapperLog
+    loss:
+      _target_: torch.nn.MSELoss
+      reduce: False
+  diff:
+    _target_: speechlightning.losses.LossProcessor
+    tasks: ['sub']
+loss_list:
+  train:
+    tMSE:
+      input_keys: [ ['test_out_time','noisy'], ['microphone','noisy'] ]
+      output_keys: [ 'loss', 'loss_mic' ]
+    diff:
+      input_keys: [ 'loss', 'loss_mic' ]
+      output_keys: 'loss_diff'
+  val: ${model.loss_list.train}
+  test:
+metrics:
+  PESQ:
+    _target_: speechlightning.metrics.Metric_Wrapper
+    Metric:
+      _target_: speechlightning.metrics.PESQ
+      sampling_rate: ${model.framework_config.sampling_rate}
+  ERLE:
+    _target_: speechlightning.metrics.Metric_Wrapper
+    Metric:
+      _target_: speechlightning.metrics.TUBS_ERLE
+  AECMOS:
+    _target_: speechlightning.metrics.Metric_Wrapper
+    Metric:
+      _target_: speechlightning.metrics.AECMOS
+metric_list:
+  train:
+  val:
+  test:
+    PESQ:
+      input_keys: [ ['test_out_time_eval', 'clean_eval'] ]
+      output_keys: [ ['PESQ'] ]
+    ERLE:
+      input_keys: [ ['test_out_time_eval', 'microphone_eval', 'echo_eval'] ]
+      output_keys: [ ['ERLE'] ]
+    AECMOS:
+      input_keys: [ ['test_out_time_eval', 'microphone_eval', 'reference_eval'] ]
+      output_keys: [ ['DT Echo', 'DT Other'] ]
+
+tracked_losses: null
+tracked_metrics: ['PESQ', 'ERLE', 'DT Echo', 'DT Other']
+tracked_signals: ['microphone', 'test_out_time', 'clean']
+
+framework_config:
+  sampling_rate: 16000
+  n_fft: 512
+  hop_size: 128
+  win_size: 512
+
+  # CGGN architecture (shared by encoder, bottleneck, decoder; values = CGGN16 defaults)
+  num_in: 2
+  number_ed_blocks: 3
+  featuremap_F: 40
+  kernel_N: 3
+  stride: 2
+  N_split: 10
+  inp_compression_factor: 1.0
+  compression_technique: 'model_in'
+  output_type: 'mask'
+
+  batch_size: 16
+  apply_mask: True
+  plateau_patience: 10
+  plateau_factor: 0.6
+  early_stopping_patience: 20
+
+  dump_wavs:
+    mic: 'microphone'
+    NE_speech: 'clean'
+    processed: 'test_out_time'
+
+  # dataset folder below paths.data_dir (expected layout: see config/data/train_data_premade.yaml)
+  dataset: TIMIT/TIMIT8E_unseenETSI_hardNL_AIR_DT_ch4_lowSNR/files
+  audio_dir: ${paths.data_dir}/${model.framework_config.dataset}
+  audio_path: ${trainer.default_root_dir}/test_results  # test metrics CSV
+
+  optimizer_list:
+    Adam:
+      opt:
+        _target_: torch.optim.Adam
+        _partial_: True
+        lr: 0.0001
+      target_loss: 'loss'
+  scheduler_list:
+    LRonPlateau:
+      _target_: torch.optim.lr_scheduler.ReduceLROnPlateau
+      _partial_: True
+      patience: 10
+      factor: 0.5
+      min_lr: 1e-5

@@ -1,0 +1,25 @@
+defaults:
+- paths: default
+- data: train_data_premade
+- model: train_CGGN
+- trainer : default_trainer
+- callbacks: test_callbacks
+- _self_
+
+# name of the run folder below paths.output_dir (default: name of the model config).
+# Training resumes automatically from <run folder>/checkpoints/last.ckpt, so use distinct names per experiment.
+run_name: ${hydra:runtime.choices.model}
+
+ckpt_path: null     # checkpoint to start from (fit) or to evaluate (validate/test)
+auto_resume: true   # fit without ckpt_path: continue from <run folder>/checkpoints/last.ckpt if it exists
+seed_everything: 12345
+trainer_mode: fit
+
+hydra: 
+  run:
+    dir: ${trainer.default_root_dir}/hydra_logs/${now:%Y-%m-%d}/${now:%H-%M-%S}
+
+trainer:
+  max_epochs: 100
+  check_val_every_n_epoch: 1
+  log_every_n_steps: 1

@@ -1,0 +1,20 @@
+# @package _global_
+# Fine-tuning of PF_CGGN_KDa on ground truth.
+#   python speechlightning/hydra_runner.py +experiment=PF_CGGN_KDaGT
+defaults:
+  - override /data: train_data_mixed_aec
+  - override /model: train_PF_CGGN
+
+run_name: PF_CGGN_KDaGT
+
+trainer:
+  max_epochs: 600
+  limit_val_batches: 200
+
+model:
+  net_modules:
+    CGGN16_PF:
+      batch_norm: True
+      output_type: 'ccm'
+      affine: False
+      pretrained_weights: ${paths.output_dir}/PF_CGGN_KDa/checkpoints/modular/CGGN16_PF.ckpt

@@ -1,0 +1,16 @@
+# File system locations used by all other configs.
+# Override per run on the command line, e.g.
+#   python speechlightning/hydra_runner.py paths.data_dir=/data/AEC paths.output_dir=/scratch/runs
+# or per machine with the environment variables SL_DATA_DIR, SL_OUTPUT_DIR and SL_CACHE_DIR.
+
+# repository root (resolved at runtime, independent of the working directory)
+root_dir: ${sl_root:}
+
+# root of the datasets; model configs select a dataset below it via model.framework_config.dataset
+data_dir: ${oc.env:SL_DATA_DIR,${paths.root_dir}/data}
+
+# training runs (checkpoints, logs, test results), one subfolder per run_name
+output_dir: ${oc.env:SL_OUTPUT_DIR,${paths.root_dir}/output}
+
+# dataset cache of datasets with cache_active=True; caching is disabled if this directory does not exist
+cache_dir: ${oc.env:SL_CACHE_DIR,${paths.root_dir}/cache}

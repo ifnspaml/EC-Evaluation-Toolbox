@@ -1,0 +1,37 @@
+# @package _global_
+# Intermediate-layer KD: student and teacher parts exchanged via channel adapters, trained jointly.
+# Requires PF_CGGN_Student_GT and PF_CGGN_Teacher_GT.
+#   python speechlightning/hydra_runner.py +experiment=PF_CGGN_KDi
+defaults:
+  - override /data: train_data_mixed_aec
+  - override /model: train_PF_CGGN_KDi
+
+run_name: PF_CGGN_KDi
+
+trainer:
+  max_epochs: 100
+  limit_val_batches: 100
+
+model:
+  net_modules:
+    CGGN16_PF_Enc:
+      pretrained_weights: ${paths.output_dir}/PF_CGGN_Student_GT/checkpoints/modular/CGGN16_PF.ckpt
+    CGGN16_PF_BN:
+      pretrained_weights: ${paths.output_dir}/PF_CGGN_Student_GT/checkpoints/modular/CGGN16_PF.ckpt
+    CGGN16_PF_Dec:
+      pretrained_weights: ${paths.output_dir}/PF_CGGN_Student_GT/checkpoints/modular/CGGN16_PF.ckpt
+    CGGN16_Teacher_Enc:
+      pretrained_weights: ${paths.output_dir}/PF_CGGN_Teacher_GT/checkpoints/modular/CGGN16_PF.ckpt
+    CGGN16_Teacher_BN:
+      pretrained_weights: ${paths.output_dir}/PF_CGGN_Teacher_GT/checkpoints/modular/CGGN16_PF.ckpt
+    CGGN16_Teacher_Dec:
+      pretrained_weights: ${paths.output_dir}/PF_CGGN_Teacher_GT/checkpoints/modular/CGGN16_PF.ckpt
+  framework_config:
+    student_config:
+      batch_norm: True
+      output_type: 'ccm'
+      affine: False
+    teacher_config:
+      batch_norm: True
+      output_type: 'ccm'
+      affine: False

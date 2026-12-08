@@ -1,0 +1,144 @@
+_target_: speechlightning.dataloader.ModularDatamodule
+train_datasets:
+  _target_: speechlightning.dataloader.ShuffledDatasetMeta
+
+  component_datasets:
+    clean:
+      _target_: speechlightning.dataloader.TorchDataset
+      folder_path: ${model.framework_config.audio_dir}/train/nearend_speech
+      metatags: [ 'speaker', 'utterance' ]
+      cache_active: True
+      cache_parent_directory: ${paths.cache_dir}
+
+    echo:
+      _target_: speechlightning.dataloader.PairedTorchDataset
+      folder_paths:
+        reference: ${model.framework_config.audio_dir}/train/farend_speech
+        echo: ${model.framework_config.audio_dir}/train/echo
+      metatags:
+        reference: ['fe_speaker', 'fe_utterance']
+        echo: ['fe_speaker', 'fe_utterance']
+      reference_path: reference
+    # reference:
+    #   _target_: speechlightning.dataloader.TorchDataset
+    #   folder_path: ${model.framework_config.audio_dir}/train/farend_speech
+    #   metatags: [ 'fe_speaker', 'fe_utterance' ]
+    # echo:
+    #   _target_: speechlightning.dataloader.TorchDataset
+    #   folder_path: ${model.framework_config.audio_dir}/train/echo
+    #   metatags: [ 'echo_speaker', 'echo_utterance' ]
+    noise:
+      _target_: speechlightning.dataloader.TorchDataset
+      folder_path: ${model.framework_config.audio_dir}/train/nearend_noise
+      metatags: [ 'noise_type' ]
+val_datasets:
+  _target_: speechlightning.dataloader.ModularDataset
+  cache: True
+  split: val
+  datasets:
+    _target_: speechlightning.dataloader.ShuffledDatasetMeta
+    component_datasets:
+      clean:
+        _target_: speechlightning.dataloader.TorchDataset
+        folder_path: ${model.framework_config.audio_dir}/eval/nearend_speech
+        metatags: [ 'speaker', 'utterance' ]
+      echo:
+        _target_: speechlightning.dataloader.TorchDataset
+        folder_path: ${model.framework_config.audio_dir}/eval/echo
+        metatags: [ 'echo_speaker', 'echo_utterance' ]
+      noise:
+        _target_: speechlightning.dataloader.TorchDataset
+        folder_path: ${model.framework_config.audio_dir}/eval/nearend_noise
+        metatags: [ 'noise_type' ]
+      reference:
+        _target_: speechlightning.dataloader.TorchDataset
+        folder_path: ${model.framework_config.audio_dir}/eval/farend_speech
+        metatags: [ 'fe_speaker', 'fe_utterance' ]
+  transforms: ${data.transforms}
+  processing_graph:
+    val: ${data.processing_graph.train}
+test_datasets:
+  _target_: speechlightning.dataloader.ShuffledDatasetMeta
+  component_datasets:
+    clean:
+      _target_: speechlightning.dataloader.TorchDataset
+      folder_path: ${model.framework_config.audio_dir}/test/nearend_speech
+      metatags: [ 'speaker', 'utterance' ]
+    echo:
+      _target_: speechlightning.dataloader.TorchDataset
+      folder_path: ${model.framework_config.audio_dir}/test/echo
+      metatags: [ 'echo_speaker', 'echo_utterance' ]
+    noise:
+      _target_: speechlightning.dataloader.TorchDataset
+      folder_path: ${model.framework_config.audio_dir}/test/nearend_noise
+      metatags: [ 'noise_type']
+    reference:
+      _target_: speechlightning.dataloader.TorchDataset
+      folder_path: ${model.framework_config.audio_dir}/test/farend_speech
+      metatags: [ 'fe_speaker', 'fe_utterance' ]
+    meta:
+      _target_: speechlightning.dataloader.TorchDataset
+      folder_path: ${model.framework_config.audio_dir}/test/meta
+      file_extension: .mat
+      data_type: meta
+      metatags: ['local_SER', 'local_SNR', 'FE_IR', 'section_lengths']
+transforms:
+  CutTransform: 
+    _target_: speechlightning.dataloader.CutCompTransform
+    segment_length: 32000
+  AudioLvl:
+    _target_: speechlightning.dataloader.GainTransform
+    gain_range: [[-3,3], [-10,10], [0,30]]
+    max_lvl: -5
+  ComponentDropout:
+    _target_: speechlightning.dataloader.CompDropTransform
+    drop_chance: [0.0, 0.1]
+  Mixing:
+    _target_: speechlightning.dataloader.MixCompTransform
+    clipping: [-1,1]
+  STFT:
+    _target_: speechlightning.dataloader.STFTTransform
+    cfg: ${model.framework_config}
+    window: 'sqrt_hann'
+  # Output:
+  #   _target_: speechlightning.dataloader.Output
+  #   write_location: ${model.framework_config.audio_dir}/test/output
+  #   sampling_rate: 16000
+  #   file_descriptors: []
+  #   path_descriptors: ['speaker']
+processing_graph:
+  train:
+    CutTransform:         
+      input_keys: [ ['clean', 'echo', 'noise', 'reference'] ]
+      output_keys: [ ['clean', 'echo', 'noise', 'reference'] ]
+    AudioLvl:
+      input_keys: [ ['clean','echo','noise'] ]
+      output_keys: [ ['clean','echo','noise'] ]
+    ComponentDropout:
+      input_keys: [ ['echo','noise'] ]
+      output_keys: [ ['echo','noise'] ]
+    Mixing:
+      input_keys: [ ['clean','echo','noise'], ['clean','noise']  ]
+      output_keys: [ ['microphone'], ['noisy'] ]
+    STFT:
+      input_keys: ['microphone','noisy','clean','reference' ]
+      output_keys: ['microphone_stft','noisy_stft','clean_stft','reference_stft' ]
+    # Output:
+    #   input_keys: ['microphone']
+    #   output_keys: ['microphone']
+  val:
+    # Mixing:
+    #   input_keys: [ ['clean','echo','noise'], ['clean','noise']  ]
+    #   output_keys: [ ['microphone'], ['noisy'] ]
+    # STFT:
+    #   input_keys: ['microphone','noisy','clean','reference' ]
+    #   output_keys: ['microphone_stft','noisy_stft','clean_stft','reference_stft' ]
+  test:
+    Mixing:
+      input_keys: [ ['clean','echo','noise'], ['clean','noise']  ]
+      output_keys: [ ['microphone'], ['noisy'] ]
+    STFT:
+      input_keys: ['microphone','noisy','clean','reference' ]
+      output_keys: ['microphone_stft','noisy_stft','clean_stft','reference_stft' ]
+batch_size: 16
+seed: 1234

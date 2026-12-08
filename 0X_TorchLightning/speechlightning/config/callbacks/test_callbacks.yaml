@@ -1,0 +1,37 @@
+defaults:
+  - detailed_checkpoint
+  - early_stopping
+  - _self_
+
+detailed_checkpoint:
+# model_checkpoint:
+  dirpath: ${trainer.default_root_dir}/checkpoints
+  filename: "epoch_{epoch:03d}"
+  monitor: "val/loss"
+  mode: "min"
+  save_last: True
+  auto_insert_metric_name: False
+  save_weights_only: False        #important for restoring!
+
+early_stopping:
+  monitor: "val/loss"
+  patience: 20
+  mode: "min"
+
+data_shuffling:
+  _target_: speechlightning.dataloader.ShuffleCallback
+
+# model_summary:
+#   _target_: pytorch_lightning.callbacks.RichModelSummary
+#   max_depth: 5 # the maximum depth of layer nesting that the summary will include
+
+# rich_progress_bar:
+#   _target_: pytorch_lightning.callbacks.RichProgressBar
+#   leave: True
+#   refresh_rate: 10
+
+# level_growth:
+#   _target_: speechlightning.dataloader.ParamGrowthCallback
+#   target_transform: AudioLvl
+#   target_params: gain_range
+#   schedule: [[0, [[-3,3], [10,10]]], [10, [[-3,3], [5,10]]], [20, [[-3,3], [0,10]]], [30, [[-3,3], [-5,10]]], [40, [[-3,3], [-10,10]]]]

@@ -13,7 +13,22 @@ We refer to system signals as shown above. The FE reference signal x(n) is playe
 
 If you use our toolbox for your research, please cite our work:
 
-Application of the toolbox for AEC/AES analysis:
+Use of SpeechLightning framework for model training and evaluation:
+```BibTex
+@Article{Seidel2024,
+  author      = {Ernst Seidel and Pejman Mowlaee and Tim Fingscheidt},
+  title       = {{A Feature-Interoperable Knowledge Distillation for Efficient Acoustic Echo Control Postfiltering}},
+  journal	= {IEEE Transactions on Audio, Speech, and Language Processing},
+  year		= {2026},
+  volume	= {TBA},
+  number	= {},
+  pages		= {TBA},
+  month		= dec,
+  doi     = {10.1109/T-ASL-12708-2026}
+}
+```
+
+Application of the original toolbox for AEC/AES analysis:
 ```BibTex
 @Article{Seidel2024,
   author      = {Ernst Seidel and Pejman Mowlaee and Tim Fingscheidt},
@@ -65,15 +80,9 @@ Braunschweig Dynamic Impulse Response Database:
 }
 ```
 
-### 1.1 Roadmap
+### 1.1 Updated toolbox
 
-We plan to improve our initial published code to be more accessible and intuitive to use by adding more helper scripts and ultimately transitioning to a fully python-based version of the Toolbox.
-
-- [x] GitHub Release
-- [ ] add LPS metric
-- [ ] PyTorch Toolbox: Modular, all-in-one version of the current code [ETA May 26], including:
-- [ ] Automated script for download and preprocessing of available datasets (where licenses allow)
-- [ ] Inclusion of training framework and models
+Our toolbox now includes the updated SpeechLightning framework. It can be used with datasets generated from the previous scripts, or can use raw data to generate new datasets on the fly. It also includes training and evaluation scripts and some of the model scripts from our latest journal article. A more detailed description and setup instructions are given in the SpeechLightning subfolder. 
 
 ### 1.2 Prerequisites / Compatibility
 
@@ -84,6 +93,12 @@ Matlab:
 The data generation in this toolbox was conducted on Matlab 2021b.
 
 Python Requisites:
+
+Updated approach:
+
+Go to 0X_SpeechLightning and follow the instructions to set up the python environment. This should be compatible with the legacy code.
+
+Legacy approach:
 
 Install the following python packages (using conda) as shown below:
 
@@ -102,9 +117,6 @@ pip3 install soundfile librosa webrtcvad onnxruntime
 # custom P.862 Corrigendum 1 python module
 pip install git+https://pipuser:9suQnFZm9ENhsFyBFgvn@git.rz.tu-bs.de/ifn/svml/pesq.git
 ```
-
-The LPS metric used in more recent publications can be foung here:
-https://git.rz.tu-bs.de/ifn-public/LPS
 
 ## 2. Metrics (and Metric Setup Instructions)
 
@@ -442,11 +454,30 @@ Delay is handled as a separate option in the evaluation macro script for fixed d
 param.RIR_mode = 'AIR_DC';
 ```
 
-## 4. Citation
+## 4. Training Framework
+
+The newly added 0X_Speechlightning framework combines data generation, training, and evaluation into a modular, config-driven script. A detailed description of its contents is given in the SpeechLightning subfolder.
+
+## 5. Citation
 
 If you use our toolbox for your research, please cite our work:
 
-Application of the toolbox for AEC/AES analysis (will be updated once published):
+Use of SpeechLightning framework for model training and evaluation:
+```BibTex
+@Article{Seidel2024,
+  author      = {Ernst Seidel and Pejman Mowlaee and Tim Fingscheidt},
+  title       = {{A Feature-Interoperable Knowledge Distillation for Efficient Acoustic Echo Control Postfiltering}},
+  journal	= {IEEE Transactions on Audio, Speech, and Language Processing},
+  year		= {2026},
+  volume	= {TBA},
+  number	= {},
+  pages		= {TBA},
+  month		= dec,
+  doi     = {10.1109/T-ASL-12708-2026}
+}
+```
+
+Application of the original toolbox for AEC/AES analysis:
 ```BibTex
 @Article{Seidel2024,
   author      = {Ernst Seidel and Tim Fingscheidt},

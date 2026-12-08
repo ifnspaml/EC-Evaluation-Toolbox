@@ -1,0 +1,12 @@
+# @package _global_
+# DLAC (deep learning-based adaptive linear AEC).
+#   python speechlightning/hydra_runner.py +experiment=AEC_DLAC
+defaults:
+  - override /data: train_data_mixed
+  - override /model: train_AEC_DLAC
+
+run_name: AEC_DLAC
+
+trainer:
+  max_epochs: 600
+  limit_val_batches: 200

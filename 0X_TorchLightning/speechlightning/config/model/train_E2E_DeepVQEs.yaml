@@ -1,0 +1,232 @@
+_target_: speechlightning.lit_framework.LitModel
+net_modules:
+  VQEs_Enc:
+    _target_: speechlightning.models.AEC_models.VQEEncoder
+    cfg: ${model.framework_config}
+  VQEs_BN:
+    _target_: speechlightning.models.AEC_models.VQEBottleneck
+    cfg: ${model.framework_config}
+  VQEs_Dec:
+    _target_: speechlightning.models.AEC_models.VQEDecoder
+    cfg: ${model.framework_config}
+  InverseSTFT:
+    _target_: speechlightning.dataloader.Transform2Module
+    transform:
+      _target_: speechlightning.dataloader.InverseSTFTTransform
+      cfg: ${model.framework_config}
+      window: 'sqrt_hann'
+  BBSep:
+    _target_: speechlightning.metrics.BB_Separation
+    audio_params:
+      # device: ${model.framework_config.device}
+      sampling_rate: ${model.framework_config.sampling_rate}
+      n_fft: 512
+      hop_size: 64
+      win_size: 512
+      K_mask: 257
+  EvalCut:
+    _target_: speechlightning.dataloader.Transform2Module
+    transform:
+      _target_: speechlightning.dataloader.SeqReductionTransform
+      key: ${model.framework_config.eval_section}
+  EvalSTFT:
+    _target_: speechlightning.dataloader.Transform2Module
+    transform:
+      _target_: speechlightning.dataloader.STFTTransform
+      cfg: ${model.framework_config}
+      window: 'sqrt_hann'
+  # RestoreLength:
+  #   _target_: speechlightning.metrics.RestoreLength
+  OutputE:
+    _target_: speechlightning.dataloader.Transform2Module
+    transform:
+      _target_: speechlightning.dataloader.Output
+      write_location: ${trainer.default_root_dir}/test_output/${model.framework_config.dataset}/enhanced_pf
+      sampling_rate: ${model.framework_config.sampling_rate}
+      file_descriptors: ['utterance']
+      path_descriptors: ['speaker']
+      running_idx: False
+  Merge:
+    _target_: speechlightning.models.eval_module.EvalModule
+    task: "lambda a,b : [torch.concat( (a,b), dim=0 )]"
+processing_graph:
+  train:
+    Merge:
+      input_keys: [ ['microphone_stft', 'microphone2_stft'], ['clean_stft', 'clean2_stft'], ['reference_stft', 'reference2_stft'], ['microphone', 'microphone2'], ['noisy', 'noisy2'], ['clean', 'clean2'], ['reference', 'reference2'] ]
+      output_keys: [ 'microphone_stft', 'clean_stft', 'reference_stft', 'microphone', 'noisy', 'clean', 'reference' ]
+    VQEs_Enc:
+      input_keys: [ ['microphone_stft', 'reference_stft'] ]
+      output_keys: [ ['enc_out', 'skips'] ]
+    VQEs_BN:
+      input_keys: [ ['enc_out'] ]
+      output_keys: [ 'bn_out' ]
+    VQEs_Dec:
+      input_keys: [ ['microphone_stft', 'bn_out', 'skips'] ]
+      output_keys: [ 'main_out' ]
+    InverseSTFT:
+      input_keys: [ ['main_out', 'microphone'] ]
+      output_keys: [ 'test_out_time' ]
+    EvalSTFT:
+      input_keys: [ 'test_out_time' ]
+      output_keys: [ 'main_out' ]
+  val: ${model.processing_graph.train}
+  test:
+    VQEs_Enc:
+      input_keys: [ ['microphone_stft', 'reference_stft'] ]
+      output_keys: [ ['enc_out', 'skips'] ]
+    VQEs_BN:
+      input_keys: [ ['enc_out'] ]
+      output_keys: [ 'bn_out' ]
+    VQEs_Dec:
+      input_keys: [ ['microphone_stft', 'bn_out', 'skips'] ]
+      output_keys: [ 'main_out' ]
+    InverseSTFT:
+      input_keys: [ ['main_out', 'microphone'] ]
+      output_keys: [ 'test_out_time' ]
+    EvalCut:
+      input_keys: [ 'test_out_time', 'reference', 'microphone' ]
+      output_keys: [ 'test_out_time_eval', 'reference_eval', 'microphone_eval']
+    # BBSep:
+    #   input_keys: [ ['microphone_eval', 'test_out_time_eval', 'clean_eval', 'echo_eval'], ['noisy_eval', 'test_out_time_eval', 'clean_eval', 'echo_eval'], ['clean_eval', 'test_out_time_eval', 'clean_eval', 'echo_eval'] ]
+    #   output_keys: [ ['ne_eval_bb', 'echo_eval_bb'], ['noisy_ne_eval_bb', 'noisy_echo_eval_bb'], ['clean_ne_eval_bb', 'clean_echo_eval_bb'] ]
+    OutputE:
+      input_keys: [ ['test_out_time_eval'] ]
+      output_keys: [ [] ]
+losses:
+  tMSE:
+    _target_: speechlightning.losses.LossWrapperLog
+    loss:
+      _target_: torch.nn.MSELoss
+      reduce: False
+  Braun:
+    _target_: speechlightning.losses.BraunLoss
+  diff:
+    _target_: speechlightning.losses.LossProcessor
+    tasks: ['sub']
+loss_list:
+  train:
+    tMSE:
+      # input_keys: [ ['test_out_time','noisy'] ]
+      # output_keys: [ 'loss' ]
+      input_keys: [ ['test_out_time','clean'] ]
+      output_keys: [ 'loss_hard' ]
+    Braun:
+      input_keys: [ ['main_out', 'clean_stft'] ]
+      output_keys: [ 'loss' ]
+    # diff:
+    #   input_keys: [ 'loss', 'loss_mic' ]
+    #   output_keys: 'loss_diff'
+  val: ${model.loss_list.train}
+  test:
+metrics:
+  AECMOS:
+    _target_: speechlightning.metrics.Metric_Wrapper
+    Metric:
+      _target_: speechlightning.metrics.AECMOS
+metric_list:
+  train:
+  val:
+  test:
+    # PESQ:
+    #   input_keys: [ ['test_out_time_eval', 'clean_eval'], ['ne_eval_bb', 'clean_eval'] ]
+    #   output_keys: [ ['PESQ'], ['PESQ_BB']  ]
+    # ERLE:
+    #   input_keys: [ ['test_out_time_eval', 'microphone_eval', 'echo_eval'], ['ne_eval_bb', 'microphone_eval', 'echo_eval', 'echo_eval_bb'] ]
+    #   output_keys: [ ['ERLE'], ['ERLE_BB'] ]
+    AECMOS:
+      input_keys: [ ['test_out_time_eval', 'microphone_eval', 'reference_eval'] ]
+      output_keys: [ ['DT Echo', 'DT Other'] ]
+    # STOI:
+    #   input_keys: ['test_out_time_eval', 'clean_eval']
+    #   output_keys: ['eSTOI']
+    # LPS:
+    #   input_keys: [['test_out_time_eval', 'clean_eval']]
+    #   output_keys: [['LPD', 'LPS', 'VALPS']]
+    # LSD:
+    #   input_keys: ['test_out_time_eval', 'clean_eval']
+    #   output_keys: ['LSD']
+
+tracked_losses: null #['loss', 'loss_mic']
+tracked_metrics: ['PESQ', 'PESQ_BB', 'ERLE', 'ERLE_BB', 'DT Echo', 'DT Other', 'aec_PESQ', 'aec_PESQ_BB', 'aec_ERLE', 'aec_ERLE_BB', 'aec_DT Echo', 'aec_DT Other', 'eSTOI', 'LPS', 'LSD', 'eSTOI_mic', 'LPS_mic', 'LSD_mic', 'eSTOI_noisy', 'LPS_noisy', 'LSD_noisy', 'eSTOI_clean', 'LPS_clean', 'LSD_clean']
+tracked_signals: ['microphone', 'test_out_time']
+
+framework_config:
+  device: 'cuda'
+  sampling_rate: 16000
+  n_fft: 512
+  hop_size: 128
+  win_size: 512
+  wintype:
+  eps_value:
+  Reconstmethod:
+
+
+  n_nodes: 408
+  n_bins:
+  n_GRU_split: 1
+  rnn_nodes: 204
+  use_align: False
+  # only read when use_align: True
+  align_dim: 64
+  max_delay_blocks: 100
+
+  in_compo_fac: 0.3
+
+  c1: 16
+  c2: 40
+  c3: 56
+  c4: 24
+  d4: 40
+  d3: 32
+  d2: 32
+  d1: 27
+
+  # DeepVQE-S: no residual in the encoder, none in the first and last decoder block
+  enc_residual: False
+  dec_residual: [False, True, True, False]
+
+  stride_enc: [1,2]
+  stride_dec: [1,1]
+  kernel_enc: [4,3]
+  kernel_dec: [4,3]
+
+  c1_x: 8
+  c2_x: 24
+
+  batch_size: 16
+  apply_mask: True
+  plateau_patience: 10
+  plateau_factor: 0.6
+  early_stopping_patience: 20
+
+  # dump_wavs:
+  #   mic: 'microphone'
+  #   NE_speech: 'clean'
+  #   processed: 'test_out_time'
+
+  # datasets below paths.data_dir (layout: see config/data/train_data_mixed.yaml); select per experiment
+  dataset: Microsoft/fullband_synthetic/files
+  dataset2: CSTR-VCTK/VCTKt_DEMAND_SEF_exp06_16_minimal_enr/files
+  audio_dir: ${paths.data_dir}/${model.framework_config.dataset}
+  audio_dir2: ${paths.data_dir}/${model.framework_config.dataset2}
+  audio_path: ${trainer.default_root_dir}/test_output/${model.framework_config.dataset}  # test metrics CSV
+  # evaluated test section: meta key with the section lengths, or Chall_STFE / Chall_STNE / Chall_DT
+  # for the far-end/near-end single-talk and double-talk recordings of the AEC Challenge test sets
+  eval_section: section_lengths
+
+
+  optimizer_list:
+    Adam:
+      opt:
+        _target_: torch.optim.Adam
+        _partial_: True
+        lr: 0.0001
+      target_loss: 'loss'
+      module_list: ['VQEs_Enc', 'VQEs_BN', 'VQEs_Dec']
+  scheduler_list:
+    LRonPlateau:
+      _target_: torch.optim.lr_scheduler.ReduceLROnPlateau
+      _partial_: True
+      patience: 10
+      factor: 0.5
+      min_lr: 1e-5

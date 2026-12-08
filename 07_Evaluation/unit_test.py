@@ -112,5 +112,15 @@ except:
     print('LSD: \t failed')
     stop_token = True
 
+try:
+    from lps.lps import LevenshteinPhonemeSimilarity
+    lps = LevenshteinPhonemeSimilarity()
+
+    print(lps(e[dt_start:], s[dt_start:]))
+except:
+    print('LPS: \t failed')
+    stop_token = True   
+
 if not stop_token:
     os.system("python macro_script.py --noaudio -OP evaluation -MOS -d Test_Set -m Kalman")
+    print('macro script: \t passed')

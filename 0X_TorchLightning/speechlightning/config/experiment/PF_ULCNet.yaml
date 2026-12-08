@@ -1,0 +1,12 @@
+# @package _global_
+# ULCNet post-filter after the linear AEC.
+#   python speechlightning/hydra_runner.py +experiment=PF_ULCNet
+defaults:
+  - override /data: train_data_mixed_aec
+  - override /model: train_PF_ULCNet
+
+run_name: PF_ULCNet
+
+trainer:
+  max_epochs: 600
+  limit_val_batches: 200

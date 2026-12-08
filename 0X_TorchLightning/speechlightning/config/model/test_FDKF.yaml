@@ -1,0 +1,153 @@
+_target_: speechlightning.lit_framework.LitModel
+net_modules:
+  FDKF_AEC:
+    _target_: speechlightning.models.AEC_models.FDKF_AEC_model
+    cfg: ${model.framework_config}
+  InverseSTFT:
+    _target_: speechlightning.dataloader.Transform2Module
+    transform:
+      _target_: speechlightning.dataloader.InverseSTFTTransform
+      cfg: ${model.framework_config}
+      window: 'OLS'
+      onesided: False
+  RestoreLength:
+    _target_: speechlightning.metrics.RestoreLength
+  BBSep:
+    _target_: speechlightning.metrics.BB_Separation
+    audio_params:
+      sampling_rate: ${model.framework_config.sampling_rate}
+      n_fft: 512
+      hop_size: 64
+      win_size: 512
+      K_mask: 257
+  # OutputE:
+  #   _target_: speechlightning.dataloader.Transform2Module
+  #   transform:
+  #     _target_: speechlightning.dataloader.Output
+  #     write_location: ${model.framework_config.audio_dir}/test_output/enhanced
+  #     sampling_rate: ${model.framework_config.sampling_rate}
+  #     file_descriptors: ['utterance']
+  #     path_descriptors: ['speaker']
+  #     running_idx: False
+  # OutputDBB:
+  #   _target_: speechlightning.dataloader.Transform2Module
+  #   transform:
+  #     _target_: speechlightning.dataloader.Output
+  #     write_location: ${model.framework_config.audio_dir}/test_output/echo_BB
+  #     sampling_rate: ${model.framework_config.sampling_rate}
+  #     file_descriptors: ['utterance']
+  #     path_descriptors: ['speaker']
+  #     running_idx: False
+processing_graph:
+  train:
+  val:
+  test:
+    FDKF_AEC:
+      input_keys: [ ['microphone_stft', 'reference_stft'] ]
+      output_keys: [ 'main_out' ]
+    InverseSTFT:
+      input_keys: [ ['main_out'] ]
+      output_keys: [ 'test_out_time' ]
+    RestoreLength:
+      input_keys: [ ['microphone', 'test_out_time'] ]
+      output_keys: [ ['test_out_time'] ]
+    BBSep:
+      input_keys: [ ['microphone', 'test_out_time', 'clean', 'echo'] ]
+      output_keys: [ ['ne_bb', 'echo_bb'] ]
+    # OutputE:
+    #   input_keys: [ ['test_out_time'] ]
+    #   output_keys: [ [] ]
+    # OutputDBB:
+    #   input_keys: [ ['echo_bb'] ]
+    #   output_keys: [ [] ]
+losses:
+  tMSE:
+    _target_: speechlightning.losses.BraunLoss
+loss_list:
+  train:
+    tMSE:
+      input_keys: [ ['main_out','noisy_stft'] ]
+      output_keys: [ 'loss' ]
+  val: ${model.loss_list.train}
+  test:
+metrics:
+  PESQ:
+    _target_: speechlightning.metrics.Metric_Wrapper
+    Metric:
+      _target_: speechlightning.metrics.PESQ
+      sampling_rate: ${model.framework_config.sampling_rate}
+  PESQ_bb: ${model.metrics.PESQ}
+  ERLE:
+    _target_: speechlightning.metrics.Metric_Wrapper
+    Metric:
+      _target_: speechlightning.metrics.TUBS_ERLE
+      vad: True
+  ERLE_bb: ${model.metrics.ERLE}
+  AECMOS:
+    _target_: speechlightning.metrics.Metric_Wrapper
+    Metric:
+      _target_: speechlightning.metrics.AECMOS
+metric_list:
+  train:
+  val:
+  test:
+    PESQ:
+      input_keys: [ ['test_out_time', 'clean'] ]
+      output_keys: [ ['PESQ'] ]
+    PESQ_bb:
+      input_keys: [ ['ne_bb', 'clean'] ]
+      output_keys: [ ['PESQ_BB'] ]
+    ERLE:
+      input_keys: [ ['test_out_time', 'microphone', 'echo'] ]
+      output_keys: [ ['ERLE'] ]
+    ERLE_bb:
+      input_keys: [ ['ne_bb', 'microphone', 'echo', 'echo_bb'] ]
+      output_keys: [ ['ERLE_BB'] ]
+    AECMOS:
+      input_keys: [ ['test_out_time', 'microphone', 'reference'] ]
+      output_keys: [ ['DT Echo', 'DT Other'] ]
+
+tracked_metrics: ['PESQ', 'PESQ_BB', 'ERLE', 'ERLE_BB', 'DT Echo', 'DT Other']
+tracked_signals: ['microphone', 'test_out_time', 'clean']
+
+framework_config:
+  # device: 'cuda'
+  sampling_rate: 16000
+  n_fft: 512
+  hop_size: 256
+  win_size: 512
+  num_mels: 80
+  fmin: 0
+  fmax: 8000
+
+  batch_size: 64
+  apply_mask: True
+  plateau_patience: 4
+  plateau_factor: 0.6
+  early_stopping_patience: 10
+  learning_rate: 1e-4
+  mel_target: False
+  val_check_interval: 855
+
+  dump_wavs:
+    mic: 'microphone'
+    NE_speech: 'clean'
+    processed: 'test_out_time'
+
+  # dataset folder below paths.data_dir (expected layout: see config/data/train_data_premade.yaml)
+  dataset: TIMIT/test8_unseenETSI_noNL_AIR_DT/files
+  audio_dir: ${paths.data_dir}/${model.framework_config.dataset}
+  audio_path: ${trainer.default_root_dir}/test_results  # test metrics CSV
+
+  optimizer_list:
+    Adam:
+      opt:
+        _target_: torch.optim.Adam
+        _partial_: True
+      target_loss: 'loss'
+  scheduler_list:
+    LRonPlateau:
+      _target_: torch.optim.lr_scheduler.ReduceLROnPlateau
+      _partial_: True
+      patience: 4
+      factor: 0.5
