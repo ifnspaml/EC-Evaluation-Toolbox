@@ -147,6 +147,8 @@ from pesq import pesq
 result = pesq(sampling_rate, s, e)
 ```
 
+Note: The more recent SpeechLightning toolbox uses pesqc2, which gives the same results as our custom PESQ.
+
 #### Echo Return Loss Enhancement (ERLE)
 
 The echo return loss enhancement (ERLE) metric is commonly used to evaluate the suppression of far-end echo. Our implementation follows [[Vary, 2006]](https://onlinelibrary.wiley.com/doi/book/10.1002/0470031743). It can be accessed via 
